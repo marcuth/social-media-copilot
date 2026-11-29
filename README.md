@@ -84,6 +84,8 @@ Funciona com **OpenAI, Anthropic, Google Gemini, DeepSeek, Groq, OpenRouter, LM 
 
 O **servidor MCP** permite que assistentes como Claude Code, Claude Desktop e Cursor trabalhem no seu calendário: consultar perfis e posts, criar ideias, escrever e salvar roteiros e legendas, reagendar, adiar e marcar o que já foi publicado. Com o app aberto, as mudanças aparecem na hora.
 
+O passo a passo, com os comandos prontos para copiar, também está no app em **Configurações > MCP**.
+
 1. Baixe o `social-media-copilot-mcp-...` na página de [Releases](https://github.com/marcuth/social-media-copilot/releases) (ou compile com `go build ./cmd/social-media-copilot-mcp`). No Linux, dê permissão de execução com `chmod +x`.
 2. Abra o app ao menos uma vez, para o banco de dados ser criado.
 3. Registre o servidor no seu cliente. No Claude Code:
