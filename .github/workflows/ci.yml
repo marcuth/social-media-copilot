@@ -46,7 +46,7 @@ jobs:
 
       - name: Fix backend format
         run: |
-          gofmt -w main.go internal
+          gofmt -w main.go cmd internal
           go mod tidy
 
       # Dependabot and fork PRs get a read-only token, so they only run the checks.
@@ -70,7 +70,9 @@ jobs:
 
       # The main package needs CGO and GTK on Linux; the app logic lives in internal/.
       - name: Backend vet
-        run: go vet ./internal/...
+        run: go vet ./internal/... ./cmd/...
 
       - name: Backend tests
-        run: go test ./internal/...
+        run: |
+          go test ./internal/...
+          CGO_ENABLED=0 go build -o /dev/null ./cmd/social-media-copilot-mcp

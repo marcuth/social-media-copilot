@@ -62,6 +62,7 @@ import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { confirmDialog } from "@/lib/confirm"
 import { formatSchedule } from "@/lib/dates"
+import { dataRevision } from "@/lib/sync"
 import { chat } from "@/lib/chat"
 import { cn } from "@/lib/utils"
 
@@ -196,6 +197,36 @@ async function load(): Promise<void> {
         router.replace("/")
     }
 }
+
+// Another process changed the data. Unsaved edits are never replaced: the user
+// is warned that saving would overwrite the outside change.
+async function syncExternalChange(): Promise<void> {
+    if (isNew.value || saving.value) return
+    const id = post.value.id
+    try {
+        const remote = normPost(await PostService.GetPost(id))
+        const remoteHistory = (await PostService.ListPostponements(id)) ?? []
+        if (post.value.id !== id) return
+        history.value = remoteHistory
+        const remoteJSON = JSON.stringify(editable(remote))
+        const changed = remoteJSON !== savedJSON.value
+        if (!dirty.value) {
+            post.value = remote
+            markSaved()
+            if (changed) toast("Este post foi atualizado fora do editor.")
+        } else if (changed) {
+            savedJSON.value = remoteJSON
+            toast(
+                "Este post mudou fora do editor. Se você salvar, suas edições substituem essa mudança.",
+                "error",
+            )
+        }
+    } catch (e) {
+        toastError(e)
+    }
+}
+
+watch(dataRevision, syncExternalChange)
 
 // Switching profile keeps only the platforms the new profile has.
 watch(

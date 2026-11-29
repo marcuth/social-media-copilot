@@ -1,8 +1,10 @@
 package main
 
 import (
+	"context"
 	"embed"
 	"log"
+	"time"
 
 	"github.com/wailsapp/wails/v3/pkg/application"
 
@@ -16,6 +18,7 @@ var assets embed.FS
 func init() {
 	application.RegisterEvent[services.AIDelta](services.EventAIDelta)
 	application.RegisterEvent[services.AIStatus](services.EventAIStatus)
+	application.RegisterEvent[services.DataChanged](services.EventDataChanged)
 }
 
 func main() {
@@ -60,6 +63,12 @@ func main() {
 	ai.Emit = emit
 	web.Emit = emit
 	backup.Dialogs = dialogs{app}
+
+	ctx, stopWatching := context.WithCancel(context.Background())
+	defer stopWatching()
+	go db.WatchExternalChanges(ctx, conn, time.Second, func() {
+		emit(services.EventDataChanged, services.DataChanged{At: time.Now().Format(time.RFC3339)})
+	})
 
 	app.Window.NewWithOptions(application.WebviewWindowOptions{
 		Title:            "Social Media Copilot",

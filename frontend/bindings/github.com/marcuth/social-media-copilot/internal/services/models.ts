@@ -101,6 +101,10 @@ export interface ChatSession {
     "updatedAt": string;
 }
 
+export interface DataChanged {
+    "at": string;
+}
+
 export interface Idea {
     "title": string;
     "hook": string;

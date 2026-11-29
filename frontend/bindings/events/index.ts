@@ -18,3 +18,8 @@ export const AiDelta = "ai:delta";
  */
 export const AiStatus = "ai:status";
 
+/**
+ * Name of the custom event "data:changed".
+ */
+export const DataChanged = "data:changed";
+

@@ -12,6 +12,14 @@ const ScheduleLayout = "2006-01-02T15:04"
 
 const dayLayout = "2006-01-02"
 
+// EventDataChanged tells the frontend that another process, such as the MCP
+// server, wrote to the database.
+const EventDataChanged = "data:changed"
+
+type DataChanged struct {
+	At string `json:"at"`
+}
+
 var ErrNotFound = errors.New("registro não encontrado")
 
 func nowStamp() string { return time.Now().Format(time.RFC3339) }

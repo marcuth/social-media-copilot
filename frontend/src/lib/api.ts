@@ -14,7 +14,7 @@ export {
     SkillService,
     WebService,
 } from "../../bindings/github.com/marcuth/social-media-copilot/internal/services"
-export { AiDelta, AiStatus } from "../../bindings/events"
+export { AiDelta, AiStatus, DataChanged } from "../../bindings/events"
 
 export type Profile = Models.Profile
 export type ProfilePlatform = Models.ProfilePlatform
