@@ -2,6 +2,7 @@ package services
 
 import (
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
@@ -207,4 +208,116 @@ func TestListPostsFilters(t *testing.T) {
 	check(models.PostFilter{Platform: "tiktok"}, 1)
 	check(models.PostFilter{Unscheduled: true}, 1)
 	check(models.PostFilter{Search: "go"}, 1)
+}
+
+func addProfile(t *testing.T, s *ProfileService, name string) models.Profile {
+	t.Helper()
+	p, err := s.SaveProfile(models.Profile{Name: name})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return p
+}
+
+func share(t *testing.T, s *PostService, p models.Post, with ...int64) models.Post {
+	t.Helper()
+	p.CollaboratorIDs = with
+	saved, err := s.SavePost(p)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return saved
+}
+
+func TestCrossPostCollaborators(t *testing.T) {
+	profiles, posts, owner := setup(t)
+	zeca, ana, other := addProfile(t, profiles, "Zeca"), addProfile(t, profiles, "Ana"), addProfile(t, profiles, "Outro")
+
+	base := models.Post{ProfileID: owner.ID, Title: "Collab", ScheduledAt: str("2030-01-10T10:00")}
+	for _, bad := range [][]int64{{owner.ID}, {9999}} {
+		base.CollaboratorIDs = bad
+		if _, err := posts.SavePost(base); err == nil {
+			t.Fatalf("colaboradores %v deveriam ser recusados", bad)
+		}
+	}
+	if all, _ := posts.ListPosts(models.PostFilter{}); len(all) != 0 {
+		t.Fatalf("post recusado não pode ser gravado: %+v", all)
+	}
+
+	saved := share(t, posts, base, zeca.ID, ana.ID, zeca.ID)
+	// sem repetição e em ordem alfabética
+	if !slices.Equal(saved.CollaboratorIDs, []int64{ana.ID, zeca.ID}) {
+		t.Fatalf("colaboradores: %v", saved.CollaboratorIDs)
+	}
+
+	for profile, want := range map[int64]int{owner.ID: 1, ana.ID: 1, zeca.ID: 1, other.ID: 0} {
+		list, err := posts.ListPosts(models.PostFilter{ProfileID: &profile})
+		if err != nil || len(list) != want {
+			t.Fatalf("perfil %d: %d posts (%v), esperava %d", profile, len(list), err, want)
+		}
+		stats, err := posts.GetStats(&profile)
+		if err != nil || stats.Total != want {
+			t.Fatalf("perfil %d: total %d (%v), esperava %d", profile, stats.Total, err, want)
+		}
+		// o filtro de perfil combina com os demais sem vazar outros posts
+		list, err = posts.ListPosts(models.PostFilter{ProfileID: &profile, Status: "published"})
+		if err != nil || len(list) != 0 {
+			t.Fatalf("filtro combinado: %v %v", list, err)
+		}
+	}
+
+	dup, err := posts.DuplicatePost(saved.ID)
+	if err != nil || !slices.Equal(dup.CollaboratorIDs, saved.CollaboratorIDs) {
+		t.Fatalf("cópia perdeu colaboradores: %v %v", dup.CollaboratorIDs, err)
+	}
+
+	if err := profiles.DeleteProfile(ana.ID); err != nil {
+		t.Fatal(err)
+	}
+	got, err := posts.GetPost(saved.ID)
+	if err != nil || !slices.Equal(got.CollaboratorIDs, []int64{zeca.ID}) {
+		t.Fatalf("excluir o colaborador deve manter o post: %v %v", got.CollaboratorIDs, err)
+	}
+
+	got = share(t, posts, got)
+	if got.CollaboratorIDs == nil || len(got.CollaboratorIDs) != 0 {
+		t.Fatalf("remover colaboradores: %#v", got.CollaboratorIDs)
+	}
+}
+
+func TestNextFreeDayConsidersEveryParticipant(t *testing.T) {
+	profiles, posts, owner := setup(t)
+	partner, third := addProfile(t, profiles, "Parceiro"), addProfile(t, profiles, "Terceiro")
+	collab := share(t, posts, newPost(t, posts, owner.ID, "Collab", "2030-01-10T10:00"), partner.ID)
+	newPost(t, posts, owner.ID, "Do dono", "2030-01-11T10:00")
+	newPost(t, posts, partner.ID, "Do parceiro", "2030-01-12T10:00")
+	// um post de terceiro em que o dono colabora também ocupa o dia
+	share(t, posts, newPost(t, posts, third.ID, "Convite", "2030-01-13T10:00"), owner.ID)
+	newPost(t, posts, third.ID, "Alheio", "2030-01-14T10:00")
+
+	res, err := posts.Postpone(models.PostponeRequest{PostID: collab.ID, Mode: "next_free"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if *res.Post.ScheduledAt != "2030-01-14T10:00" {
+		t.Fatalf("próximo dia livre: %s", *res.Post.ScheduledAt)
+	}
+}
+
+func TestCascadeLeavesCollaborationsOfOtherProfiles(t *testing.T) {
+	profiles, posts, owner := setup(t)
+	partner := addProfile(t, profiles, "Parceiro")
+	first := newPost(t, posts, owner.ID, "Primeiro", "2030-01-10T10:00")
+	mine := newPost(t, posts, owner.ID, "Meu", "2030-01-12T10:00")
+	theirs := share(t, posts, newPost(t, posts, partner.ID, "Deles", "2030-01-13T10:00"), owner.ID)
+
+	res, err := posts.Postpone(models.PostponeRequest{PostID: first.ID, Mode: "days", Days: 2, Cascade: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	a, _ := posts.GetPost(mine.ID)
+	b, _ := posts.GetPost(theirs.ID)
+	if res.MovedCount != 2 || *a.ScheduledAt != "2030-01-14T10:00" || *b.ScheduledAt != "2030-01-13T10:00" {
+		t.Fatalf("cascata: %d %s %s", res.MovedCount, *a.ScheduledAt, *b.ScheduledAt)
+	}
 }

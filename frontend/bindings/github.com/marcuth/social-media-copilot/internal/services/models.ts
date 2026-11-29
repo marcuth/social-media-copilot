@@ -16,6 +16,7 @@ export interface AIDelta {
 export interface AIRequest {
     "requestId": string;
     "profileId": number;
+    "collaboratorIds": number[] | null;
     "themeId": number | null;
     "format": string;
     "platforms": string[] | null;

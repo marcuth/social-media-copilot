@@ -33,11 +33,20 @@ export interface Post {
     "publishedAt": string | null;
     "postponeCount": number;
     "platforms": PostPlatform[] | null;
+
+    /**
+     * CollaboratorIDs are the other profiles in a cross-post. ProfileID owns
+     * the post: it defines the theme and the available platforms.
+     */
+    "collaboratorIds": number[] | null;
     "createdAt": string;
     "updatedAt": string;
 }
 
 export interface PostFilter {
+    /**
+     * ProfileID matches posts the profile owns or collaborates on.
+     */
     "profileId": number | null;
     "themeId": number | null;
     "status": string;

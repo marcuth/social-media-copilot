@@ -43,6 +43,10 @@ Cada perfil é um canal ou uma marca, com as plataformas em que publica (YouTube
 
 ![Perfis e temas](./docs/screenshots/profiles.png)
 
+### 🤝 Fazer posts cruzados
+
+No editor, adicione outros perfis como **colaboradores** de um post. Ele continua tendo um perfil principal, que define o tema e as plataformas, e passa a aparecer no calendário, no quadro de produção e nos números de todos os participantes, marcado nos cartões. Ao adiar para o **próximo dia livre**, o app procura um dia livre para todos. Já **empurrar a fila** move só os posts do perfil principal. A IA considera o público dos colaboradores ao escrever, e o servidor MCP também lê e altera essa lista.
+
 ### ✍️ Escrever com ajuda da IA
 
 No editor de cada post você preenche título, descrição, tags, hashtags e roteiro. O Copiloto:

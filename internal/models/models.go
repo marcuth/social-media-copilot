@@ -56,11 +56,15 @@ type Post struct {
 	PublishedAt   *string        `json:"publishedAt"`
 	PostponeCount int            `json:"postponeCount"`
 	Platforms     []PostPlatform `json:"platforms"`
-	CreatedAt     string         `json:"createdAt"`
-	UpdatedAt     string         `json:"updatedAt"`
+	// CollaboratorIDs are the other profiles in a cross-post. ProfileID owns
+	// the post: it defines the theme and the available platforms.
+	CollaboratorIDs []int64 `json:"collaboratorIds"`
+	CreatedAt       string  `json:"createdAt"`
+	UpdatedAt       string  `json:"updatedAt"`
 }
 
 type PostFilter struct {
+	// ProfileID matches posts the profile owns or collaborates on.
 	ProfileID   *int64 `json:"profileId"`
 	ThemeID     *int64 `json:"themeId"`
 	Status      string `json:"status"`

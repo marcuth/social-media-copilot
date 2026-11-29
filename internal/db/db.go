@@ -130,6 +130,15 @@ var migrations = []string{
 	);
 	CREATE INDEX idx_chat_messages_session ON chat_messages(session_id);
 	`,
+	// Cross-posts: other profiles that take part in a post.
+	`
+	CREATE TABLE post_collaborators (
+		post_id    INTEGER NOT NULL REFERENCES posts(id) ON DELETE CASCADE,
+		profile_id INTEGER NOT NULL REFERENCES profiles(id) ON DELETE CASCADE,
+		PRIMARY KEY (post_id, profile_id)
+	);
+	CREATE INDEX idx_post_collaborators_profile ON post_collaborators(profile_id);
+	`,
 }
 
 func DefaultPath() (string, error) {

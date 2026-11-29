@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 	"time"
 
@@ -24,6 +25,7 @@ type AIDelta struct {
 type AIRequest struct {
 	RequestID       string   `json:"requestId"`
 	ProfileID       int64    `json:"profileId"`
+	CollaboratorIDs []int64  `json:"collaboratorIds"`
 	ThemeID         *int64   `json:"themeId"`
 	Format          string   `json:"format"`
 	Platforms       []string `json:"platforms"`
@@ -118,6 +120,31 @@ func (s *AIService) contextBlock(profileID int64, themeID *int64, format string,
 	return b.String(), platforms, nil
 }
 
+// collaboratorsBlock describes the other profiles of a cross-post.
+func (s *AIService) collaboratorsBlock(ids []int64, platforms []string) string {
+	var b strings.Builder
+	for _, id := range ids {
+		profile, err := s.Profiles.GetProfile(id)
+		if err != nil {
+			continue
+		}
+		fmt.Fprintf(&b, "### %s\n", profile.Name)
+		writeIf(&b, "Nicho", profile.Niche)
+		writeIf(&b, "Público", profile.Audience)
+		var handles []string
+		for _, pp := range profile.Platforms {
+			if c, ok := catalog.PlatformByID(pp.Platform); ok && pp.Handle != "" && slices.Contains(platforms, pp.Platform) {
+				handles = append(handles, c.Name+" "+pp.Handle)
+			}
+		}
+		writeIf(&b, "Contas", strings.Join(handles, ", "))
+	}
+	if b.Len() == 0 {
+		return ""
+	}
+	return "\n## Colaboradores (post cruzado)\nO conteúdo é publicado em parceria com os perfis abaixo. Considere também o público deles e, onde couber, cite-os pelo nome ou pela conta listada, sem inventar contas. A voz e o idioma continuam sendo os do perfil principal.\n" + b.String()
+}
+
 func writeIf(b *strings.Builder, label, value string) {
 	if v := strings.TrimSpace(value); v != "" {
 		fmt.Fprintf(b, "%s: %s\n", label, v)
@@ -197,6 +224,7 @@ func (s *AIService) GenerateScript(ctx context.Context, r AIRequest) (string, er
 	if err != nil {
 		return "", err
 	}
+	ctxText += s.collaboratorsBlock(r.CollaboratorIDs, platforms)
 	system, err := s.system(skills.TaskScript, platforms, r.Format)
 	if err != nil {
 		return "", err
@@ -261,6 +289,7 @@ func (s *AIService) GenerateMetadata(ctx context.Context, r AIRequest) (Metadata
 	if err != nil {
 		return out, err
 	}
+	ctxText += s.collaboratorsBlock(r.CollaboratorIDs, platforms)
 	system, err := s.system(skills.TaskMetadata, platforms, r.Format)
 	if err != nil {
 		return out, err

@@ -34,7 +34,56 @@ func scanPost(row scanner) (models.Post, error) {
 	p.ScheduledAt = nullString(scheduled)
 	p.PublishedAt = nullString(published)
 	p.Platforms = []models.PostPlatform{}
+	p.CollaboratorIDs = []int64{}
 	return p, err
+}
+
+// involvesProfiles matches posts owned by, or shared with, any of n profiles.
+// The ids must be bound twice.
+func involvesProfiles(n int) string {
+	in := placeholders(n)
+	return `(posts.profile_id IN (` + in + `) OR EXISTS (SELECT 1 FROM post_collaborators c
+		WHERE c.post_id = posts.id AND c.profile_id IN (` + in + `)))`
+}
+
+func placeholders(n int) string {
+	return strings.TrimSuffix(strings.Repeat("?,", n), ",")
+}
+
+// loadRelations fills the platforms and collaborators of the posts.
+func (s *PostService) loadRelations(q queryer, posts []models.Post) error {
+	if err := s.loadPlatforms(q, posts); err != nil {
+		return err
+	}
+	return s.loadCollaborators(q, posts)
+}
+
+func (s *PostService) loadCollaborators(q queryer, posts []models.Post) error {
+	if len(posts) == 0 {
+		return nil
+	}
+	index := map[int64]int{}
+	ids := make([]any, len(posts))
+	for i, p := range posts {
+		index[p.ID] = i
+		ids[i] = p.ID
+	}
+	rows, err := q.Query(`SELECT c.post_id, c.profile_id FROM post_collaborators c
+		JOIN profiles pr ON pr.id = c.profile_id
+		WHERE c.post_id IN (`+placeholders(len(ids))+`) ORDER BY pr.name COLLATE NOCASE, pr.id`, ids...)
+	if err != nil {
+		return err
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var post, profile int64
+		if err := rows.Scan(&post, &profile); err != nil {
+			return err
+		}
+		list := &posts[index[post]].CollaboratorIDs
+		*list = append(*list, profile)
+	}
+	return rows.Err()
 }
 
 func (s *PostService) loadPlatforms(q queryer, posts []models.Post) error {
@@ -47,9 +96,8 @@ func (s *PostService) loadPlatforms(q queryer, posts []models.Post) error {
 		index[p.ID] = i
 		ids[i] = p.ID
 	}
-	placeholders := strings.TrimSuffix(strings.Repeat("?,", len(ids)), ",")
 	rows, err := q.Query(`SELECT post_id, platform, status, url, published_at FROM post_platforms
-		WHERE post_id IN (`+placeholders+`)`, ids...)
+		WHERE post_id IN (`+placeholders(len(ids))+`)`, ids...)
 	if err != nil {
 		return err
 	}
@@ -86,8 +134,8 @@ func (s *PostService) ListPosts(f models.PostFilter) ([]models.Post, error) {
 	where := []string{"1 = 1"}
 	args := []any{}
 	if f.ProfileID != nil {
-		where = append(where, "profile_id = ?")
-		args = append(args, *f.ProfileID)
+		where = append(where, involvesProfiles(1))
+		args = append(args, *f.ProfileID, *f.ProfileID)
 	}
 	if f.ThemeID != nil {
 		where = append(where, "theme_id = ?")
@@ -135,7 +183,7 @@ func (s *PostService) ListPosts(f models.PostFilter) ([]models.Post, error) {
 	if err := rows.Err(); err != nil {
 		return nil, err
 	}
-	return out, s.loadPlatforms(s.DB, out)
+	return out, s.loadRelations(s.DB, out)
 }
 
 func (s *PostService) getPost(q queryer, id int64) (models.Post, error) {
@@ -147,7 +195,7 @@ func (s *PostService) getPost(q queryer, id int64) (models.Post, error) {
 		return p, err
 	}
 	list := []models.Post{p}
-	if err := s.loadPlatforms(q, list); err != nil {
+	if err := s.loadRelations(q, list); err != nil {
 		return p, err
 	}
 	return list[0], nil
@@ -223,6 +271,10 @@ func (s *PostService) SavePost(p models.Post) (models.Post, error) {
 		}
 		selected[pp.Platform] = true
 	}
+	collaborators, err := checkCollaborators(tx, p.ProfileID, p.CollaboratorIDs)
+	if err != nil {
+		return p, err
+	}
 	if p.ThemeID != nil {
 		var owner int64
 		err := tx.QueryRow(`SELECT profile_id FROM themes WHERE id = ?`, *p.ThemeID).Scan(&owner)
@@ -292,10 +344,42 @@ func (s *PostService) SavePost(p models.Post) (models.Post, error) {
 			}
 		}
 	}
+	if _, err := tx.Exec(`DELETE FROM post_collaborators WHERE post_id = ?`, p.ID); err != nil {
+		return p, err
+	}
+	for _, id := range collaborators {
+		if _, err := tx.Exec(`INSERT INTO post_collaborators (post_id, profile_id) VALUES (?, ?)`, p.ID, id); err != nil {
+			return p, err
+		}
+	}
 	if err := tx.Commit(); err != nil {
 		return p, err
 	}
 	return s.GetPost(p.ID)
+}
+
+// checkCollaborators validates and deduplicates the other profiles of a post.
+func checkCollaborators(q queryer, owner int64, ids []int64) ([]int64, error) {
+	out := []int64{}
+	seen := map[int64]bool{}
+	for _, id := range ids {
+		if id == owner {
+			return nil, errors.New("o perfil dono do post não pode ser colaborador dele")
+		}
+		if seen[id] {
+			continue
+		}
+		seen[id] = true
+		var exists int
+		if err := q.QueryRow(`SELECT COUNT(*) FROM profiles WHERE id = ?`, id).Scan(&exists); err != nil {
+			return nil, err
+		}
+		if exists == 0 {
+			return nil, errors.New("um dos perfis colaboradores não existe mais")
+		}
+		out = append(out, id)
+	}
+	return out, nil
 }
 
 func (s *PostService) DeletePost(id int64) error {
@@ -418,8 +502,8 @@ func (s *PostService) moveTo(tx *sql.Tx, p models.Post, next *string, reason str
 }
 
 // Postpone moves a post to a later date. With Cascade, every later unpublished
-// post of the same profile moves by the same amount so the queue keeps its
-// spacing.
+// post owned by the same profile moves by the same amount so the queue keeps
+// its spacing; posts it only collaborates on stay put.
 func (s *PostService) Postpone(req models.PostponeRequest) (models.PostponeResult, error) {
 	var result models.PostponeResult
 	tx, err := s.DB.Begin()
@@ -468,7 +552,7 @@ func (s *PostService) Postpone(req models.PostponeRequest) (models.PostponeResul
 			return t.Add(delta)
 		}
 	case "next_free":
-		to, err := s.nextFreeDay(tx, p.ProfileID, p.ID, from)
+		to, err := s.nextFreeDay(tx, append([]int64{p.ProfileID}, p.CollaboratorIDs...), p.ID, from)
 		if err != nil {
 			return result, err
 		}
@@ -522,9 +606,16 @@ func (s *PostService) Postpone(req models.PostponeRequest) (models.PostponeResul
 	return result, err
 }
 
-func (s *PostService) nextFreeDay(tx *sql.Tx, profileID, postID int64, from time.Time) (time.Time, error) {
+// nextFreeDay is the first day after from on which none of the profiles has a
+// post, owned or shared.
+func (s *PostService) nextFreeDay(tx *sql.Tx, profiles []int64, postID int64, from time.Time) (time.Time, error) {
+	ids := make([]any, len(profiles))
+	for i, id := range profiles {
+		ids[i] = id
+	}
+	args := append(append(ids, ids...), postID, from.Format(dayLayout))
 	rows, err := tx.Query(`SELECT DISTINCT substr(scheduled_at, 1, 10) FROM posts
-		WHERE profile_id = ? AND id != ? AND scheduled_at > ?`, profileID, postID, from.Format(dayLayout))
+		WHERE `+involvesProfiles(len(profiles))+` AND id != ? AND scheduled_at > ?`, args...)
 	if err != nil {
 		return from, err
 	}
@@ -574,7 +665,7 @@ func (s *PostService) GetStats(profileID *int64) (models.Stats, error) {
 	}
 	where, args := "1 = 1", []any{}
 	if profileID != nil {
-		where, args = "profile_id = ?", []any{*profileID}
+		where, args = involvesProfiles(1), []any{*profileID, *profileID}
 	}
 	rows, err := s.DB.Query(`SELECT status, COUNT(*) FROM posts WHERE `+where+` GROUP BY status`, args...)
 	if err != nil {

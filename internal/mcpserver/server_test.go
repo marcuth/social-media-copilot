@@ -3,6 +3,7 @@ package mcpserver
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -252,5 +253,39 @@ func TestOpenDatabaseNeverCreatesOrMigrates(t *testing.T) {
 	}
 	if version, _ := db.ReadVersion(path); version != 1 {
 		t.Fatalf("o banco foi migrado para %d", version)
+	}
+}
+
+func TestCrossPost(t *testing.T) {
+	c, _ := connect(t)
+	create := func(name string) float64 {
+		t.Helper()
+		out := c.ok("save_profile", map[string]any{"name": name, "platforms": []any{map[string]any{"platform": "youtube", "handle": "@" + name}}})
+		return out["id"].(float64)
+	}
+	owner, partner := create("dono"), create("parceiro")
+
+	post := c.ok("create_post", map[string]any{"profileId": owner, "title": "Collab", "collaboratorIds": []any{partner}})
+	id := post["id"]
+	want := fmt.Sprint([]any{partner})
+	if got := fmt.Sprint(post["collaboratorIds"]); got != want {
+		t.Fatalf("colaboradores ao criar: %s", got)
+	}
+
+	list := c.ok("list_posts", map[string]any{"profileId": partner})
+	items := list["posts"].([]any)
+	if len(items) != 1 || fmt.Sprint(items[0].(map[string]any)["collaboratorIds"]) != want {
+		t.Fatalf("lista do colaborador: %v", list)
+	}
+
+	// editar outro campo mantém os colaboradores
+	post = c.ok("update_post", map[string]any{"postId": id, "notes": "ok"})
+	if got := fmt.Sprint(post["collaboratorIds"]); got != want {
+		t.Fatalf("colaboradores perdidos: %s", got)
+	}
+	c.fails("update_post", map[string]any{"postId": id, "collaboratorIds": []any{owner}}, "dono")
+	post = c.ok("update_post", map[string]any{"postId": id, "collaboratorIds": []any{}})
+	if len(post["collaboratorIds"].([]any)) != 0 {
+		t.Fatalf("remover colaboradores: %v", post["collaboratorIds"])
 	}
 }
