@@ -11,6 +11,7 @@ import {
     Trash2,
     DatabaseBackup,
     Globe,
+    Plug,
 } from "@lucide/vue"
 import { ref } from "vue"
 
@@ -27,6 +28,7 @@ import { ProviderService, errorMessage, type AIProvider } from "@/lib/api"
 import WebSettingsPanel from "@/components/WebSettingsPanel.vue"
 import BackupSettings from "@/components/BackupSettings.vue"
 import SkillsSettings from "@/components/SkillsSettings.vue"
+import McpSettings from "@/components/McpSettings.vue"
 import { Separator } from "@/components/ui/separator"
 import { refreshProviders, store } from "@/lib/store"
 import PageHeader from "@/components/PageHeader.vue"
@@ -235,6 +237,9 @@ const THEMES: { value: Theme; label: string; icon: typeof Sun }[] = [
                             ><BookOpen class="mr-1 size-4" />
                             Skills</TabsTrigger
                         >
+                        <TabsTrigger value="mcp"
+                            ><Plug class="mr-1 size-4" /> MCP</TabsTrigger
+                        >
                         <TabsTrigger value="general"
                             ><Settings class="mr-1 size-4" /> Geral</TabsTrigger
                         >
@@ -356,6 +361,10 @@ const THEMES: { value: Theme; label: string; icon: typeof Sun }[] = [
 
                     <TabsContent value="skills">
                         <SkillsSettings />
+                    </TabsContent>
+
+                    <TabsContent value="mcp">
+                        <McpSettings />
                     </TabsContent>
 
                     <TabsContent value="general" class="space-y-6">

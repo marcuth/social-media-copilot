@@ -63,6 +63,16 @@ jobs:
           cp bin/social-media-copilot-amd64-installer.exe "social-media-copilot-${TAG}-windows-amd64-setup.exe"
           gh release upload "$TAG" social-media-copilot-${TAG}-windows-amd64*.exe --clobber
 
+      # Console binary on purpose: MCP clients talk to it over stdio.
+      - name: Build and upload the MCP server
+        env:
+          GH_TOKEN: ${{ github.token }}
+          CGO_ENABLED: "0"
+        run: |
+          out="social-media-copilot-mcp-${TAG}-windows-amd64.exe"
+          go build -trimpath -ldflags="-s -w -X main.version=${TAG#v}" -o "$out" ./cmd/social-media-copilot-mcp
+          gh release upload "$TAG" "$out" --clobber
+
   linux:
     name: Linux
     runs-on: ubuntu-latest
@@ -109,3 +119,12 @@ jobs:
           cp bin/*.AppImage "social-media-copilot-${TAG}-linux-amd64.AppImage"
           cp bin/*.deb "social-media-copilot-${TAG}-linux-amd64.deb"
           gh release upload "$TAG" "social-media-copilot-${TAG}-linux-amd64.AppImage" "social-media-copilot-${TAG}-linux-amd64.deb" --clobber
+
+      - name: Build and upload the MCP server
+        env:
+          GH_TOKEN: ${{ github.token }}
+          CGO_ENABLED: "0"
+        run: |
+          out="social-media-copilot-mcp-${TAG}-linux-amd64"
+          go build -trimpath -ldflags="-s -w -X main.version=${TAG#v}" -o "$out" ./cmd/social-media-copilot-mcp
+          gh release upload "$TAG" "$out" --clobber

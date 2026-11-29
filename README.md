@@ -80,6 +80,41 @@ Funciona com **OpenAI, Anthropic, Google Gemini, DeepSeek, Groq, OpenRouter, LM 
 
 ![Provedores de IA](./docs/screenshots/settings-providers.png)
 
+### 🔗 Conectar agentes de IA (MCP)
+
+O **servidor MCP** permite que assistentes como Claude Code, Claude Desktop e Cursor trabalhem no seu calendário: consultar perfis e posts, criar ideias, escrever e salvar roteiros e legendas, reagendar, adiar e marcar o que já foi publicado. Com o app aberto, as mudanças aparecem na hora.
+
+O passo a passo, com os comandos prontos para copiar, também está no app em **Configurações > MCP**.
+
+1. Baixe o `social-media-copilot-mcp-...` na página de [Releases](https://github.com/marcuth/social-media-copilot/releases) (ou compile com `go build ./cmd/social-media-copilot-mcp`). No Linux, dê permissão de execução com `chmod +x`.
+2. Abra o app ao menos uma vez, para o banco de dados ser criado.
+3. Registre o servidor no seu cliente. No Claude Code:
+
+```bash
+claude mcp add --scope user social-media-copilot -- /caminho/para/social-media-copilot-mcp
+```
+
+Em clientes configurados por JSON (Claude Desktop, Cursor):
+
+```json
+{
+    "mcpServers": {
+        "social-media-copilot": {
+            "command": "C:\caminho\para\social-media-copilot-mcp.exe"
+        }
+    }
+}
+```
+
+| Para               | Ferramentas                                                                                                             |
+| ------------------ | ----------------------------------------------------------------------------------------------------------------------- |
+| Consultar          | `get_catalog`, `list_profiles`, `list_posts`, `get_post`, `get_stats`, `list_skills`, `get_skill`                        |
+| Criar e editar     | `save_profile`, `save_theme`, `create_post`, `update_post`                                                              |
+| Agenda e publicação | `reschedule_post`, `postpone_post`, `set_platform_status`                                                              |
+| Excluir            | `delete_post` (perfis e temas só podem ser excluídos no app)                                                            |
+
+Suas chaves de API, as conversas do chat e os backups **não** são acessíveis pelo MCP. O que o assistente lê (perfis, posts, roteiros) vai para o modelo que ele usa. Se o seu banco fica em outro lugar, defina a variável `SMC_DB_PATH` na configuração do servidor. Depois de atualizar o app, atualize também o servidor MCP.
+
 ### 📚 Skills: métodos que a IA segue
 
 As skills são guias de método que o Copiloto aplica sozinho: roteiros de YouTube longo, Shorts (método GPC: Gancho, Progresso, Clímax), legendas, carrosséis, hashtags e planos de conteúdo para o Instagram. Você pode ler e ligar ou desligar cada uma.
@@ -142,7 +177,7 @@ Em **Perfis e temas**, crie um perfil, marque as plataformas em que ele publica 
 Não. Ele organiza e ajuda a produzir o conteúdo. Você publica em cada rede e marca no app o que já saiu, com o link.
 
 **Meus dados são enviados para algum lugar?**
-Seus perfis, posts e agenda ficam só no seu computador. Quando você usa o Copiloto, o contexto necessário e a sua mensagem vão ao provedor de IA que você configurou, e a política de privacidade dele passa a valer. Para que nada saia do computador, use um modelo local (Ollama, LM Studio). Se ligar a pesquisa na web, as buscas e os links lidos passam pelo provedor ou pelo Firecrawl.
+Seus perfis, posts e agenda ficam só no seu computador. Se você conectar um assistente pelo MCP, o que ele ler vai para o modelo dele. Quando você usa o Copiloto, o contexto necessário e a sua mensagem vão ao provedor de IA que você configurou, e a política de privacidade dele passa a valer. Para que nada saia do computador, use um modelo local (Ollama, LM Studio). Se ligar a pesquisa na web, as buscas e os links lidos passam pelo provedor ou pelo Firecrawl.
 
 **Preciso pagar alguma coisa?**
 O app é gratuito e open source. Provedores de IA na nuvem podem cobrar pelo uso da API, e modelos locais são gratuitos.
@@ -177,6 +212,7 @@ wails3 dev      # app com hot reload
 wails3 build    # gera bin/social-media-copilot(.exe)
 wails3 package  # instalador (Windows: NSIS; Linux: AppImage, deb, rpm)
 go test ./...   # testes do backend
+go build -o bin/ ./cmd/social-media-copilot-mcp   # servidor MCP
 ```
 
 Para usar outro banco (por exemplo, para testes), defina `SMC_DB_PATH`. As releases são geradas pelo workflow `.github/workflows/release.yml` quando uma release é publicada.

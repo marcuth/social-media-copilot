@@ -12,6 +12,7 @@ import PostCard from "@/components/PostCard.vue"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
+import { dataRevision } from "@/lib/sync"
 import { toastError } from "@/lib/toast"
 import { cn } from "@/lib/utils"
 
@@ -78,6 +79,7 @@ watch(search, () => {
     clearTimeout(timer)
     timer = setTimeout(load, 250)
 })
+watch(dataRevision, load)
 onMounted(load)
 
 function onDragStart(e: DragEvent, p: PostN): void {

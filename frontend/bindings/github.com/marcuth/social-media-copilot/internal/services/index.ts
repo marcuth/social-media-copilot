@@ -33,6 +33,7 @@ export type {
     ChatReply,
     ChatRequest,
     ChatSession,
+    DataChanged,
     Idea,
     IdeasRequest,
     Metadata,

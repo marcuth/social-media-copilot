@@ -14,6 +14,7 @@ declare module "@wailsio/runtime" {
         interface CustomEvents {
             "ai:delta": services$0.AIDelta;
             "ai:status": services$0.AIStatus;
+            "data:changed": services$0.DataChanged;
         }
     }
 }

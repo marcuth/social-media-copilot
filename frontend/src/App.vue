@@ -1,18 +1,21 @@
 <script setup lang="ts">
+import { onBeforeUnmount, onMounted, ref } from "vue"
 import { TriangleAlert } from "@lucide/vue"
-import { onMounted, ref } from "vue"
 
 import { SidebarInset, SidebarProvider } from "@/components/ui/sidebar"
 import ConfirmDialog from "@/components/ConfirmDialog.vue"
 import { TooltipProvider } from "@/components/ui/tooltip"
 import CopilotChat from "@/components/CopilotChat.vue"
 import AppSidebar from "@/components/AppSidebar.vue"
+import { watchExternalChanges } from "@/lib/sync"
 import { Toaster } from "@/components/ui/sonner"
 import { loadAll, store } from "@/lib/store"
 import { errorMessage } from "@/lib/api"
 import { theme } from "@/lib/theme"
 
 const loadError = ref("")
+
+onBeforeUnmount(watchExternalChanges())
 
 onMounted(async () => {
     try {

@@ -25,6 +25,7 @@ import { profileById, store } from "@/lib/store"
 import { Button } from "@/components/ui/button"
 import { toast, toastError } from "@/lib/toast"
 import { Badge } from "@/components/ui/badge"
+import { dataRevision } from "@/lib/sync"
 import { cn } from "@/lib/utils"
 
 const router = useRouter()
@@ -96,6 +97,7 @@ watch(month, (m) => {
     load()
 })
 watch(() => store.activeProfileId, load)
+watch(dataRevision, load)
 onMounted(load)
 
 function open(p: PostN): void {
