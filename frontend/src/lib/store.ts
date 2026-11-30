@@ -97,6 +97,10 @@ export const profileById = (
     id: number | null | undefined,
 ): ProfileN | undefined => store.profiles.find((p) => p.id === id)
 
+/** Profiles of a cross-post other than its owner, skipping deleted ones. */
+export const collaboratorsOf = (ids: number[] | null | undefined): ProfileN[] =>
+    (ids ?? []).flatMap((id) => profileById(id) ?? [])
+
 export const themeById = (id: number | null | undefined): Theme | undefined =>
     store.themes.find((t) => t.id === id)
 

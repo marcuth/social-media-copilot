@@ -44,6 +44,7 @@ export interface PostN extends Post {
     tags: string[]
     hashtags: string[]
     platforms: PostPlatform[]
+    collaboratorIds: number[]
 }
 
 export function normPost(p: Post): PostN {
@@ -52,6 +53,7 @@ export function normPost(p: Post): PostN {
         tags: p.tags ?? [],
         hashtags: p.hashtags ?? [],
         platforms: p.platforms ?? [],
+        collaboratorIds: p.collaboratorIds ?? [],
     }
 }
 

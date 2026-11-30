@@ -14,7 +14,7 @@ const (
 )
 
 type listPostsInput struct {
-	ProfileID   *int64 `json:"profileId,omitempty"`
+	ProfileID   *int64 `json:"profileId,omitempty" jsonschema:"posts do perfil, incluindo aqueles em que ele é colaborador"`
 	ThemeID     *int64 `json:"themeId,omitempty"`
 	Status      string `json:"status,omitempty" jsonschema:"etapa: idea, scripting, production, editing, ready ou published"`
 	Platform    string `json:"platform,omitempty" jsonschema:"id da plataforma, ex.: youtube"`
@@ -28,17 +28,18 @@ type listPostsInput struct {
 
 // postSummary leaves out the long texts so listing a whole calendar stays small.
 type postSummary struct {
-	ID            int64                 `json:"id"`
-	ProfileID     int64                 `json:"profileId"`
-	ThemeID       *int64                `json:"themeId"`
-	Title         string                `json:"title"`
-	Format        string                `json:"format"`
-	Status        string                `json:"status"`
-	ScheduledAt   *string               `json:"scheduledAt"`
-	PublishedAt   *string               `json:"publishedAt"`
-	PostponeCount int                   `json:"postponeCount"`
-	HasScript     bool                  `json:"hasScript"`
-	Platforms     []models.PostPlatform `json:"platforms"`
+	ID              int64                 `json:"id"`
+	ProfileID       int64                 `json:"profileId"`
+	CollaboratorIDs []int64               `json:"collaboratorIds"`
+	ThemeID         *int64                `json:"themeId"`
+	Title           string                `json:"title"`
+	Format          string                `json:"format"`
+	Status          string                `json:"status"`
+	ScheduledAt     *string               `json:"scheduledAt"`
+	PublishedAt     *string               `json:"publishedAt"`
+	PostponeCount   int                   `json:"postponeCount"`
+	HasScript       bool                  `json:"hasScript"`
+	Platforms       []models.PostPlatform `json:"platforms"`
 }
 
 type listPostsOutput struct {
@@ -67,6 +68,8 @@ type postFields struct {
 	Status      *string   `json:"status,omitempty" jsonschema:"etapa: idea, scripting, production, editing, ready ou published"`
 	ThemeID     *int64    `json:"themeId,omitempty" jsonschema:"tema do perfil do post; 0 remove o tema"`
 	Platforms   *[]string `json:"platforms,omitempty" jsonschema:"ids das plataformas, todas configuradas no perfil"`
+	// CollaboratorIDs turns the post into a cross-post.
+	CollaboratorIDs *[]int64 `json:"collaboratorIds,omitempty" jsonschema:"ids de outros perfis que colaboram no post (post cruzado); substitui a lista; [] remove todos"`
 }
 
 type createPostInput struct {
@@ -149,7 +152,7 @@ func (s *server) addPostTools(m *mcp.Server) {
 
 	mcp.AddTool(m, &mcp.Tool{
 		Name:        "postpone_post",
-		Description: "Adia um post não publicado, com registro no histórico e opção de empurrar a fila do perfil (cascade).",
+		Description: "Adia um post não publicado, com registro no histórico e opção de empurrar a fila do perfil dono (cascade). next_free procura um dia livre para o dono e os colaboradores.",
 		Annotations: writes("Adiar post", true),
 	}, s.postponePost)
 
@@ -184,7 +187,7 @@ func (s *server) listPosts(_ context.Context, _ *mcp.CallToolRequest, in listPos
 	start := min(max(in.Offset, 0), len(posts))
 	for _, p := range posts[start:min(start+limit, len(posts))] {
 		out.Posts = append(out.Posts, postSummary{
-			ID: p.ID, ProfileID: p.ProfileID, ThemeID: p.ThemeID, Title: p.Title, Format: p.Format,
+			ID: p.ID, ProfileID: p.ProfileID, CollaboratorIDs: p.CollaboratorIDs, ThemeID: p.ThemeID, Title: p.Title, Format: p.Format,
 			Status: p.Status, ScheduledAt: p.ScheduledAt, PublishedAt: p.PublishedAt,
 			PostponeCount: p.PostponeCount, HasScript: p.Script != "", Platforms: p.Platforms,
 		})
@@ -219,6 +222,7 @@ func apply(p *models.Post, f postFields) {
 	set(&p.Hashtags, f.Hashtags)
 	set(&p.Format, f.Format)
 	set(&p.Status, f.Status)
+	set(&p.CollaboratorIDs, f.CollaboratorIDs)
 	if f.ThemeID != nil {
 		p.ThemeID = f.ThemeID
 		if *f.ThemeID == 0 {

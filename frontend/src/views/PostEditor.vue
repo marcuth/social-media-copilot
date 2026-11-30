@@ -40,12 +40,14 @@ import {
 } from "@/lib/api"
 import {
     STATUS_COLORS,
+    collaboratorsOf,
     platformInfo,
     profileById,
     store,
     themesOf,
 } from "@/lib/store"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
+import CollaboratorPicker from "@/components/CollaboratorPicker.vue"
 import PlatformPicker from "@/components/PlatformPicker.vue"
 import PostponeDialog from "@/components/PostponeDialog.vue"
 import MarkdownView from "@/components/MarkdownView.vue"
@@ -100,6 +102,7 @@ function blank(): PostN {
             url: "",
             publishedAt: null,
         })),
+        collaboratorIds: [],
         createdAt: "",
         updatedAt: "",
     }
@@ -132,6 +135,18 @@ const selectedPlatforms = computed({
         )
     },
 })
+const otherProfiles = computed(() =>
+    store.profiles.filter((p) => p.id !== post.value.profileId),
+)
+/** Collaborators lacking an account on a platform the post goes to. */
+const missingPlatforms = computed(() =>
+    collaboratorsOf(post.value.collaboratorIds).flatMap((c) => {
+        const names = selectedPlatforms.value
+            .filter((id) => !c.platforms.some((p) => p.platform === id))
+            .map((id) => platformInfo(id).name)
+        return names.length ? [`${c.name} (${names.join(", ")})`] : []
+    }),
+)
 const dirty = computed(
     () => JSON.stringify(editable(post.value)) !== savedJSON.value,
 )
@@ -165,7 +180,12 @@ function editable(p: PostN): unknown {
         publishedAt: _p,
         ...rest
     } = p
-    return { ...rest, platforms: platforms.map((x) => x.platform) }
+    return {
+        ...rest,
+        platforms: platforms.map((x) => x.platform),
+        // a ordem não é uma edição: o backend devolve em ordem alfabética
+        collaboratorIds: [...p.collaboratorIds].sort((a, b) => a - b),
+    }
 }
 
 function markSaved(): void {
@@ -233,6 +253,9 @@ watch(
     () => post.value.profileId,
     (id, old) => {
         if (!old || id === old) return
+        post.value.collaboratorIds = post.value.collaboratorIds.filter(
+            (c) => c !== id,
+        )
         const allowed = new Set(availablePlatforms.value)
         selectedPlatforms.value = selectedPlatforms.value.filter((p) =>
             allowed.has(p),
@@ -408,6 +431,7 @@ function aiRequest(instructions: string, research = false): AIRequest {
     return {
         requestId,
         profileId: p.profileId,
+        collaboratorIds: p.collaboratorIds,
         themeId: p.themeId,
         format: p.format,
         platforms: selectedPlatforms.value,
@@ -678,6 +702,27 @@ const card = "rounded-xl border border-border/60 bg-card p-6 shadow-xs"
                                 >
                                     Adicionar plataformas ao perfil
                                 </RouterLink>
+                            </p>
+                        </div>
+                        <div v-if="otherProfiles.length" class="space-y-2">
+                            <div>
+                                <Label>Colaboradores (post cruzado)</Label>
+                                <p class="mt-1 text-xs text-muted-foreground">
+                                    O post também aparece na agenda dos perfis
+                                    escolhidos. Tema e plataformas seguem o
+                                    perfil principal.
+                                </p>
+                            </div>
+                            <CollaboratorPicker
+                                v-model="post.collaboratorIds"
+                                :available="otherProfiles"
+                            />
+                            <p
+                                v-if="missingPlatforms.length"
+                                class="text-xs text-amber-600 dark:text-amber-400"
+                            >
+                                Sem conta cadastrada para este post:
+                                {{ missingPlatforms.join("; ") }}.
                             </p>
                         </div>
                     </section>

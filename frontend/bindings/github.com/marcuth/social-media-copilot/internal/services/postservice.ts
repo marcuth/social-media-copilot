@@ -39,8 +39,8 @@ export function ListPosts(f: models$0.PostFilter): $CancellablePromise<models$0.
 
 /**
  * Postpone moves a post to a later date. With Cascade, every later unpublished
- * post of the same profile moves by the same amount so the queue keeps its
- * spacing.
+ * post owned by the same profile moves by the same amount so the queue keeps
+ * its spacing; posts it only collaborates on stay put.
  */
 export function Postpone(req: models$0.PostponeRequest): $CancellablePromise<models$0.PostponeResult> {
     return $Call.ByID(369773574, req);

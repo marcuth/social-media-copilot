@@ -30,6 +30,7 @@ const emit = defineEmits<{ close: []; done: [PostN] }>()
 
 type Choice = "1" | "3" | "7" | "next_free" | "date"
 
+const shared = computed(() => !!props.post.collaboratorIds?.length)
 const current = computed(() => parseSchedule(props.post.scheduledAt))
 const choice = ref<Choice>(current.value ? "1" : "date")
 const date = ref(toSchedule(addDays(current.value ?? new Date(), 1)))
@@ -47,7 +48,9 @@ const options: { id: Choice; label: string }[] = [
 
 const preview = computed(() => {
     if (choice.value === "next_free")
-        return "o primeiro dia sem posts deste perfil, no mesmo horário"
+        return shared.value
+            ? "o primeiro dia sem posts do perfil e dos colaboradores, no mesmo horário"
+            : "o primeiro dia sem posts deste perfil, no mesmo horário"
     let d: Date | null = null
     if (choice.value === "date") d = parseSchedule(date.value)
     else if (current.value) d = addDays(current.value, Number(choice.value))
@@ -161,8 +164,9 @@ async function confirm(): Promise<void> {
                             >Empurrar a fila deste perfil</span
                         >
                         <span class="text-xs text-muted-foreground">
-                            Os próximos posts não publicados andam a mesma
-                            distância, mantendo o espaçamento.
+                            Os próximos posts não publicados deste perfil andam
+                            a mesma distância, mantendo o espaçamento. Posts de
+                            outros perfis em que ele colabora não se movem.
                         </span>
                     </span>
                 </Label>

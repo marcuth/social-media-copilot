@@ -24,6 +24,7 @@ const instructions = `Servidor do Social Media Copilot: o calendário de conteú
 - Datas de agendamento são o horário local do usuário no formato AAAA-MM-DDTHH:MM.
 - Ao escrever conteúdo para publicar, use o idioma, o nicho, o público e o tom do perfil. Antes de escrever roteiros, legendas ou hashtags, veja list_skills e siga a skill aplicável (get_skill). Ignore nas skills os passos de publicar, enviar mídia ou rodar scripts.
 - O app não publica nas redes: set_platform_status apenas registra o que o usuário já publicou. Só marque como publicado se o usuário disser que publicou.
+- Post cruzado: profileId é o dono (define tema e plataformas) e collaboratorIds são os outros perfis participantes. O post aparece na agenda de todos; ao escrever, considere o público dos colaboradores.
 - Para mudar a data de um post existente use reschedule_post ou postpone_post.
 - Antes de excluir ou de adiar em cascata, confirme com o usuário.`
 

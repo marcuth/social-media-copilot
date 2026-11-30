@@ -140,6 +140,7 @@ async function add(
                 url: "",
                 publishedAt: null,
             })),
+            collaboratorIds: [],
             createdAt: "",
             updatedAt: "",
         })

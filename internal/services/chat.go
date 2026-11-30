@@ -286,6 +286,16 @@ func (s *ChatService) skillTools() (string, []goai.Tool) {
 	return b.String(), []goai.Tool{tool}
 }
 
+func joinNames(names map[int64]string, ids []int64) string {
+	var out []string
+	for _, id := range ids {
+		if name, ok := names[id]; ok {
+			out = append(out, name)
+		}
+	}
+	return strings.Join(out, ", ")
+}
+
 func (s *ChatService) contextText(r ChatRequest) string {
 	var b strings.Builder
 	now := time.Now()
@@ -332,6 +342,7 @@ func (s *ChatService) contextText(r ChatRequest) string {
 	if p := r.Post; p != nil {
 		b.WriteString("\n## Post aberto no editor\n")
 		writeIf(&b, "Perfil", names[p.ProfileID])
+		writeIf(&b, "Colaboradores (post cruzado)", joinNames(names, p.CollaboratorIDs))
 		writeIf(&b, "Título", p.Title)
 		writeIf(&b, "Formato", catalog.Label(catalog.Formats, p.Format))
 		writeIf(&b, "Etapa", catalog.Label(catalog.Statuses, p.Status))
@@ -372,7 +383,11 @@ func (s *ChatService) contextText(r ChatRequest) string {
 			if p.Status != "published" && p.ScheduledAt != nil && *p.ScheduledAt < now.Format(ScheduleLayout) {
 				late = " (atrasado)"
 			}
-			fmt.Fprintf(&b, "- %s · %s · %s · %s%s · %s\n", *p.ScheduledAt, names[p.ProfileID], p.Title,
+			owner := names[p.ProfileID]
+			if with := joinNames(names, p.CollaboratorIDs); with != "" {
+				owner += " (com " + with + ")"
+			}
+			fmt.Fprintf(&b, "- %s · %s · %s · %s%s · %s\n", *p.ScheduledAt, owner, p.Title,
 				catalog.Label(catalog.Statuses, p.Status), late, strings.Join(plats, ", "))
 		}
 	}
